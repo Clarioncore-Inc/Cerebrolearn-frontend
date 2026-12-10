@@ -49,6 +49,7 @@ import {
   type IQPracticeResult,
 } from '../../services/iqPracticeResultService';
 import { formatIQTestType, isIQTestType, type IQTestType } from '../../utils/iqTestTypes';
+import { formatPracticeSetLabel } from '../../utils/iqPracticeSets';
 import { calculateIQScoreFromCognitiveProfile } from './IQCertificate';
 import type {
   IQSessionBooking,
@@ -540,6 +541,7 @@ export function IQUserDashboard({
         .map((result) => ({
           date: formatShortDate(result.completedAt),
           accuracy: result.accuracy,
+          practiceSetLabel: result.practiceSet ? formatPracticeSetLabel(result.practiceSet) : null,
         })),
     [practiceResults, activePracticeTestType],
   );
@@ -1304,6 +1306,10 @@ export function IQUserDashboard({
                       />
                       <Tooltip
                         formatter={(value) => [`${value}%`, 'Accuracy']}
+                        labelFormatter={(label, payload) => {
+                          const setLabel = payload?.[0]?.payload?.practiceSetLabel;
+                          return setLabel ? `${label} · ${setLabel}` : label;
+                        }}
                         contentStyle={{
                           backgroundColor: 'hsl(var(--background))',
                           border: '1px solid hsl(var(--border))',

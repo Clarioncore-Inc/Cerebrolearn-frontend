@@ -1,16 +1,17 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
-import { 
-  Brain, 
-  CheckCircle, 
-  XCircle, 
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Brain,
+  CheckCircle,
+  XCircle,
   Lightbulb,
   ArrowRight,
   ArrowLeft,
   RotateCcw,
   Trophy,
-  Target
+  Target,
+  ListChecks
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -36,10 +37,12 @@ import {
 } from '../../services/iqPracticeQuestionService';
 import {
   iqPracticeResultService,
+  type IQPracticeResult,
   type IQPracticeResultInput,
 } from '../../services/iqPracticeResultService';
 import { normalizeIQKpiCategory } from '../../utils/iqKpis';
 import { formatIQTestType, type IQTestType } from '../../utils/iqTestTypes';
+import { buildPracticeSets, formatPracticeSetLabel } from '../../utils/iqPracticeSets';
 
 interface IQTestPracticeModeProps {
   onNavigate: (page: string, data?: any) => void;
@@ -49,7 +52,7 @@ interface IQTestPracticeModeProps {
 
 type PracticeTestType = IQTestType;
 type PracticeQuestion = IQPracticeQuestion;
-type ExitAction = 'restart' | 'change-test' | 'home';
+type ExitAction = 'restart' | 'change-set' | 'home';
 
 const practiceTestOptions: Array<{
   value: PracticeTestType;
@@ -119,6 +122,10 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
   const hasPracticeAccess = allowedTestTypes.length > 0;
   const [selectedTestType, setSelectedTestType] =
     useState<PracticeTestType | null>(null);
+  // 1-based practice set within the selected test; null while choosing a set.
+  const [selectedSetNumber, setSelectedSetNumber] = useState<number | null>(null);
+  const [pastResults, setPastResults] = useState<IQPracticeResult[]>([]);
+  const [resultsVersion, setResultsVersion] = useState(0);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [showFeedback, setShowFeedback] = useState(false);
@@ -165,15 +172,39 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
     };
   }, [loadAttempt]);
 
+  // Past attempts, used to show the last and best score for each practice set.
+  useEffect(() => {
+    if (!user?.id) return;
+    let isMounted = true;
+    iqPracticeResultService
+      .list(user.id)
+      .then((results) => {
+        if (isMounted) setPastResults(results);
+      })
+      .catch(() => undefined);
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.id, resultsVersion]);
+
   const availablePracticeTestOptions = hasPracticeAccess
     ? practiceTestOptions.filter((option) => allowedTestTypes.includes(option.value))
     : [];
 
-  const activeQuestions = selectedTestType
-    ? practiceQuestions.filter((question) =>
-        question.tests.includes(selectedTestType),
-      )
-    : [];
+  const practiceSetsByTest = useMemo(
+    () =>
+      new Map(
+        practiceTestOptions.map((option) => [
+          option.value,
+          buildPracticeSets(practiceQuestions, option.value),
+        ]),
+      ),
+    [practiceQuestions],
+  );
+
+  const testSets = selectedTestType ? practiceSetsByTest.get(selectedTestType) ?? [] : [];
+  const activeSet = testSets.find((set) => set.number === selectedSetNumber) ?? null;
+  const activeQuestions = activeSet?.questions ?? [];
   const selectedTest = practiceTestOptions.find(
     (option) => option.value === selectedTestType,
   );
@@ -186,10 +217,27 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
   const isCorrect = question ? selectedAnswer === question.correctAnswer : false;
   const answeredCount = questionOutcomes.filter((outcome) => outcome !== null).length;
 
-  const startPractice = (testType: PracticeTestType) => {
-    const questionCount = practiceQuestions.filter((question) =>
-      question.tests.includes(testType),
-    ).length;
+  // Picking a test opens its set list; a test with a single set starts straight away.
+  const selectTestType = (testType: PracticeTestType) => {
+    const sets = practiceSetsByTest.get(testType) ?? [];
+
+    if (!sets.length) {
+      toast.error('No practice questions are configured for this test yet.');
+      return;
+    }
+
+    if (sets.length === 1) {
+      startPractice(testType, 1);
+      return;
+    }
+
+    setSelectedTestType(testType);
+    setSelectedSetNumber(null);
+  };
+
+  const startPractice = (testType: PracticeTestType, setNumber: number) => {
+    const set = practiceSetsByTest.get(testType)?.find((item) => item.number === setNumber);
+    const questionCount = set?.questions.length ?? 0;
 
     if (!questionCount) {
       toast.error('No practice questions are configured for this test yet.');
@@ -197,6 +245,7 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
     }
 
     setSelectedTestType(testType);
+    setSelectedSetNumber(setNumber);
     setCurrentQuestion(0);
     setSelectedAnswer(null);
     setShowFeedback(false);
@@ -270,12 +319,14 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
     try {
       await iqPracticeResultService.save(user.id, {
         testType: selectedTestType,
+        practiceSet: selectedSetNumber ?? undefined,
         completedAt: new Date().toISOString(),
         correctAnswers: questionOutcomes.filter((outcome) => outcome === true).length,
         totalQuestions: answeredCount,
         timeTakenSeconds: Math.round((Date.now() - startedAt) / 1000),
         categoryBreakdown,
       });
+      setResultsVersion((version) => version + 1);
     } catch {
       toast.error('Your practice score could not be saved to your progress history.');
     }
@@ -285,7 +336,7 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
     if (isLastQuestion) {
       void savePracticeResult();
       toast.success(`Practice complete! Score: ${score}/${totalQuestions}. Saved to your Practice Progress.`);
-      handleChangeTest();
+      handleChangeSet();
       return;
     }
 
@@ -308,14 +359,28 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
     setStartedAt(Date.now());
   };
 
-  const handleChangeTest = () => {
-    setSelectedTestType(null);
+  const resetSession = () => {
     setCurrentQuestion(0);
     setSelectedAnswer(null);
     setShowFeedback(false);
     setScore(0);
     setQuestionOutcomes([]);
     setSubmittedAnswers([]);
+  };
+
+  // Back to the set list, or to the test list when the test has only one set.
+  const handleChangeSet = () => {
+    resetSession();
+    setSelectedSetNumber(null);
+    if (testSets.length <= 1) {
+      setSelectedTestType(null);
+    }
+  };
+
+  const handleChangeTest = () => {
+    resetSession();
+    setSelectedSetNumber(null);
+    setSelectedTestType(null);
   };
 
   const hasUnfinishedProgress = selectedTestType !== null && answeredCount > 0;
@@ -339,8 +404,8 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
         handleRestart();
         toast.success('Practice mode restarted!');
         break;
-      case 'change-test':
-        handleChangeTest();
+      case 'change-set':
+        handleChangeSet();
         break;
       case 'home':
         onNavigate('/dashboard');
@@ -438,9 +503,8 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
 
           <div className={`grid gap-8 ${availablePracticeTestOptions.length === 1 ? 'justify-items-center' : 'md:grid-cols-2 xl:grid-cols-3'}`}>
             {availablePracticeTestOptions.map((option) => {
-              const questionCount = practiceQuestions.filter((question) =>
-                question.tests.includes(option.value),
-              ).length;
+              const optionSets = practiceSetsByTest.get(option.value) ?? [];
+              const questionCount = optionSets.reduce((sum, set) => sum + set.questions.length, 0);
               // Only startable once questions have loaded and this track actually has some.
               const isStartable = !isLoadingQuestions && !questionsError && questionCount > 0;
               const questionCountLabel = isLoadingQuestions
@@ -449,12 +513,14 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
                   ? 'Questions unavailable'
                   : questionCount === 0
                     ? 'No questions available yet'
-                    : `${questionCount} question${questionCount === 1 ? '' : 's'} available`;
+                    : optionSets.length > 1
+                      ? `${optionSets.length} practice tests · ${questionCount} questions`
+                      : `${questionCount} question${questionCount === 1 ? '' : 's'} available`;
 
               return (
                 <div
                   key={option.value}
-                  onClick={isStartable ? () => startPractice(option.value) : undefined}
+                  onClick={isStartable ? () => selectTestType(option.value) : undefined}
                   aria-disabled={!isStartable}
                   className={`group rounded-2xl border-2 border-border bg-gradient-to-br from-card to-muted/30 p-8 transition-all dark:from-slate-900 dark:to-slate-950 ${isStartable ? 'cursor-pointer hover:scale-[1.02] hover:border-primary hover:shadow-xl' : 'cursor-not-allowed opacity-60'} ${availablePracticeTestOptions.length === 1 ? 'w-full max-w-2xl text-center' : ''}`}
                 >
@@ -489,7 +555,7 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
 
                   {isStartable ? (
                     <div className={`mt-8 inline-flex items-center gap-2 font-semibold text-primary transition-all group-hover:gap-3 ${availablePracticeTestOptions.length === 1 ? 'justify-center' : ''}`}>
-                      Start Practice
+                      {optionSets.length > 1 ? 'Choose a Practice Test' : 'Start Practice'}
                       <ArrowRight className="h-5 w-5" />
                     </div>
                   ) : null}
@@ -501,6 +567,97 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
           <div className="mt-10 text-center">
             <Button variant="ghost" onClick={() => onNavigate('/dashboard')}>
               ← Back to IQ Test Home
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (selectedSetNumber === null) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-background via-accent/20 to-background py-10">
+        <div className="mx-auto max-w-5xl px-6">
+          <div className="mb-10 text-center">
+            <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary">
+              <ListChecks className="h-8 w-8 text-white" />
+            </div>
+            <h1 className="mb-3 text-4xl font-bold text-foreground">
+              {selectedTest?.title}
+            </h1>
+            <p className="mx-auto max-w-2xl text-lg text-muted-foreground">
+              Each practice test has its own questions, so you can retake the track without
+              seeing the same ones. Later tests tend to be harder.
+            </p>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+            {testSets.map((set) => {
+              const setResults = pastResults.filter(
+                (result) =>
+                  result.testType === selectedTestType && result.practiceSet === set.number,
+              );
+              const lastResult = setResults[setResults.length - 1];
+              const bestAccuracy = setResults.length
+                ? Math.max(...setResults.map((result) => result.accuracy))
+                : null;
+              const difficultyMix = (['easy', 'medium', 'hard'] as const)
+                .filter((level) => set.difficultyCounts[level] > 0)
+                .map((level) => `${set.difficultyCounts[level]} ${level}`)
+                .join(' · ');
+
+              return (
+                <button
+                  key={set.number}
+                  type="button"
+                  onClick={() => selectedTestType && startPractice(selectedTestType, set.number)}
+                  className="group flex flex-col rounded-2xl border-2 border-border bg-gradient-to-br from-card to-muted/30 p-6 text-left transition-all hover:scale-[1.02] hover:border-primary hover:shadow-xl dark:from-slate-900 dark:to-slate-950"
+                >
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <h2 className="text-xl font-bold text-foreground">
+                      {formatPracticeSetLabel(set.number)}
+                    </h2>
+                    {lastResult ? (
+                      <Badge variant="secondary">Attempted</Badge>
+                    ) : (
+                      <Badge variant="outline">New</Badge>
+                    )}
+                  </div>
+
+                  <p className="text-sm font-medium text-primary/80">
+                    {set.questions.length} question{set.questions.length === 1 ? '' : 's'}
+                  </p>
+                  <p className="mb-4 text-sm text-muted-foreground">{difficultyMix}</p>
+
+                  <div className="mt-auto space-y-1 text-sm text-foreground/80">
+                    {lastResult ? (
+                      <>
+                        <p>
+                          Last attempt: {lastResult.correctAnswers}/{lastResult.totalQuestions} correct
+                          {lastResult.totalQuestions < set.questions.length
+                            ? ` (${lastResult.totalQuestions} of ${set.questions.length} answered)`
+                            : ''}
+                        </p>
+                        <p>Best accuracy: {bestAccuracy}%</p>
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground">Not attempted yet</p>
+                    )}
+                  </div>
+
+                  <div className="mt-6 inline-flex items-center gap-2 font-semibold text-primary transition-all group-hover:gap-3">
+                    {lastResult ? 'Retake' : 'Start'}
+                    <ArrowRight className="h-5 w-5" />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-10 text-center">
+            <Button variant="ghost" onClick={handleChangeTest}>
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back to Test Choice
             </Button>
           </div>
         </div>
@@ -541,13 +698,18 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
             <Brain className="w-8 h-8 text-white" />
           </div>
           <h1 className="text-4xl font-bold mb-2">{selectedTest?.title}</h1>
+          {testSets.length > 1 ? (
+            <p className="mb-1 font-semibold text-primary">
+              {formatPracticeSetLabel(selectedSetNumber)} of {testSets.length}
+            </p>
+          ) : null}
           <p className="text-muted-foreground">
             Practice with instant feedback and explanations when available
           </p>
           <div className="mt-4">
-            <Button variant="outline" size="sm" onClick={() => requestExit('change-test')}>
+            <Button variant="outline" size="sm" onClick={() => requestExit('change-set')}>
               <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Test Choice
+              {testSets.length > 1 ? 'Back to Practice Tests' : 'Back to Test Choice'}
             </Button>
           </div>
         </div>

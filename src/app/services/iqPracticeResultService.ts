@@ -9,6 +9,8 @@ export interface IQPracticeCategoryScore {
 export interface IQPracticeResult {
   id: string;
   testType: IQTestType;
+  /** Which practice set (1-based) was taken. Missing on results saved before sets existed. */
+  practiceSet?: number;
   completedAt: string;
   correctAnswers: number;
   totalQuestions: number;
