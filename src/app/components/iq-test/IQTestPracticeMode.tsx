@@ -217,17 +217,12 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
   const isCorrect = question ? selectedAnswer === question.correctAnswer : false;
   const answeredCount = questionOutcomes.filter((outcome) => outcome !== null).length;
 
-  // Picking a test opens its set list; a test with a single set starts straight away.
+  // Picking a test opens its set list, even when it has only one set.
   const selectTestType = (testType: PracticeTestType) => {
     const sets = practiceSetsByTest.get(testType) ?? [];
 
     if (!sets.length) {
       toast.error('No practice questions are configured for this test yet.');
-      return;
-    }
-
-    if (sets.length === 1) {
-      startPractice(testType, 1);
       return;
     }
 
@@ -368,13 +363,10 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
     setSubmittedAnswers([]);
   };
 
-  // Back to the set list, or to the test list when the test has only one set.
+  // Back to the set list of the current test.
   const handleChangeSet = () => {
     resetSession();
     setSelectedSetNumber(null);
-    if (testSets.length <= 1) {
-      setSelectedTestType(null);
-    }
   };
 
   const handleChangeTest = () => {
@@ -513,9 +505,7 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
                   ? 'Questions unavailable'
                   : questionCount === 0
                     ? 'No questions available yet'
-                    : optionSets.length > 1
-                      ? `${optionSets.length} practice tests · ${questionCount} questions`
-                      : `${questionCount} question${questionCount === 1 ? '' : 's'} available`;
+                    : `${optionSets.length} practice test${optionSets.length === 1 ? '' : 's'} · ${questionCount} question${questionCount === 1 ? '' : 's'}`;
 
               return (
                 <div
@@ -555,7 +545,7 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
 
                   {isStartable ? (
                     <div className={`mt-8 inline-flex items-center gap-2 font-semibold text-primary transition-all group-hover:gap-3 ${availablePracticeTestOptions.length === 1 ? 'justify-center' : ''}`}>
-                      {optionSets.length > 1 ? 'Choose a Practice Test' : 'Start Practice'}
+                      Choose a Practice Test
                       <ArrowRight className="h-5 w-5" />
                     </div>
                   ) : null}
@@ -586,8 +576,9 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
               {selectedTest?.title}
             </h1>
             <p className="mx-auto max-w-2xl text-lg text-muted-foreground">
-              Each practice test has its own questions, so you can retake the track without
-              seeing the same ones. Later tests tend to be harder.
+              {testSets.length > 1
+                ? 'Each practice test has its own questions, so you can retake the track without seeing the same ones. Later tests tend to be harder.'
+                : 'More practice tests will appear here as new questions are added.'}
             </p>
           </div>
 
@@ -698,18 +689,16 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
             <Brain className="w-8 h-8 text-white" />
           </div>
           <h1 className="text-4xl font-bold mb-2">{selectedTest?.title}</h1>
-          {testSets.length > 1 ? (
-            <p className="mb-1 font-semibold text-primary">
-              {formatPracticeSetLabel(selectedSetNumber)} of {testSets.length}
-            </p>
-          ) : null}
+          <p className="mb-1 font-semibold text-primary">
+            {formatPracticeSetLabel(selectedSetNumber)} of {testSets.length}
+          </p>
           <p className="text-muted-foreground">
             Practice with instant feedback and explanations when available
           </p>
           <div className="mt-4">
             <Button variant="outline" size="sm" onClick={() => requestExit('change-set')}>
               <ArrowLeft className="mr-2 h-4 w-4" />
-              {testSets.length > 1 ? 'Back to Practice Tests' : 'Back to Test Choice'}
+              Back to Practice Tests
             </Button>
           </div>
         </div>

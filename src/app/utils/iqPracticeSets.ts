@@ -1,8 +1,8 @@
 import type { IQPracticeQuestion } from '../services/iqPracticeQuestionService';
 import type { IQTestType } from './iqTestTypes';
 
-/** Aim for sets of about this many questions; actual sizes are balanced around it. */
-export const PRACTICE_SET_TARGET_SIZE = 12;
+/** No set has more than this many questions; sizes are balanced within that limit. */
+export const PRACTICE_SET_MAX_SIZE = 10;
 
 export interface IQPracticeSet {
   /** 1-based set number, shown to users as "Practice Test N". */
@@ -34,7 +34,7 @@ export const buildPracticeSets = (
 
   if (!ordered.length) return [];
 
-  const setCount = Math.max(1, Math.round(ordered.length / PRACTICE_SET_TARGET_SIZE));
+  const setCount = Math.ceil(ordered.length / PRACTICE_SET_MAX_SIZE);
   const baseSize = Math.floor(ordered.length / setCount);
   const remainder = ordered.length % setCount;
 

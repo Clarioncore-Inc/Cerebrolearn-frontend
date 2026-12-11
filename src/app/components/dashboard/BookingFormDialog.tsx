@@ -21,9 +21,8 @@ import {
 import { toast } from 'sonner';
 import api, { SessionType } from '../../utils/api-client';
 import {
-  DEFAULT_IQ_TEST_TYPE,
+  BOOKABLE_IQ_TEST_TYPE,
   IQ_TEST_TYPE_OPTIONS,
-  type IQTestType,
 } from '../../utils/iqTestTypes';
 
 interface BookingPageProps {
@@ -97,7 +96,7 @@ export function BookingPage({ onNavigate, backPage = 'dashboard' }: BookingPageP
   const [selectedTime, setSelectedTime] = useState<string>('');
 
   // Step 3
-  const [testType, setTestType] = useState<IQTestType>(DEFAULT_IQ_TEST_TYPE);
+  const testType = BOOKABLE_IQ_TEST_TYPE;
   const [notes, setNotes] = useState<string>('');
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurringFrequency, setRecurringFrequency] = useState<string>('');
@@ -192,11 +191,6 @@ export function BookingPage({ onNavigate, backPage = 'dashboard' }: BookingPageP
   };
 
   const handleSubmit = async () => {
-    if (!testType) {
-      toast.error('Please select an IQ test type.');
-      return;
-    }
-
     setSubmitting(true);
     try {
       await api.psychologist.createBooking({
@@ -446,19 +440,7 @@ export function BookingPage({ onNavigate, backPage = 'dashboard' }: BookingPageP
             </div> */}
 
             <div className='space-y-2'>
-              <Label>IQ Test Type</Label>
-              <Select value={testType} onValueChange={(value) => setTestType(value as IQTestType)}>
-                <SelectTrigger>
-                  <SelectValue placeholder='Select an IQ test type' />
-                </SelectTrigger>
-                <SelectContent>
-                  {IQ_TEST_TYPE_OPTIONS.map((test) => (
-                    <SelectItem key={test.value} value={test.value}>
-                      {test.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label>IQ Test</Label>
               {selectedTestType ? (
                 <div className='rounded-xl border border-border/60 bg-muted/20 px-4 py-3 text-sm text-muted-foreground'>
                   <p className='font-medium text-foreground'>{selectedTestType.label}</p>
