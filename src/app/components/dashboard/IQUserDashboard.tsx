@@ -373,7 +373,6 @@ export function IQUserDashboard({
 
     onNavigate('iq-test-practice', {
       allowedTestTypes: practiceAllowedTestTypes,
-      bookedTestLabel: formatIQTestType(practiceAllowedTestTypes[0]),
     });
   };
 

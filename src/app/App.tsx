@@ -676,7 +676,6 @@ function AppContent() {
           <IQTestPracticeMode
             onNavigate={handleNavigate}
             allowedTestTypes={pageData?.allowedTestTypes}
-            bookedTestLabel={pageData?.bookedTestLabel}
           />
         );
 
