@@ -18,7 +18,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Switch } from '../ui/switch';
 import { Textarea } from '../ui/textarea';
 import { toast } from 'sonner';
-import { Check, Layers, Loader2, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
+import { Check, Layers, Loader2, Pencil, Plus, Save, Trash2, Upload, X } from 'lucide-react';
+import { IQPracticeBulkUploadPanel } from './IQPracticeBulkUploadPanel';
 import {
   iqPracticeQuestionService,
   iqPracticeSetService,
@@ -86,6 +87,7 @@ export function IQPracticeQuestionManagementPage() {
   const [renamingSetId, setRenamingSetId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [deletingSet, setDeletingSet] = useState<IQPracticeSetSummary | null>(null);
+  const [showBulkUpload, setShowBulkUpload] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -332,7 +334,31 @@ export function IQPracticeQuestionManagementPage() {
           <h1 className="mb-2">IQ Practice Questions</h1>
           <p className="text-muted-foreground">Manage the practice sets and questions used by IQ practice mode.</p>
         </div>
+        <Button
+          type="button"
+          variant={showBulkUpload ? 'secondary' : 'default'}
+          onClick={() => setShowBulkUpload((value) => !value)}
+          disabled={!practiceSets.length}
+          title={practiceSets.length ? undefined : 'Create a practice set first'}
+        >
+          <Upload className="mr-2 h-4 w-4" />
+          Bulk upload
+        </Button>
       </div>
+
+      {showBulkUpload ? (
+        <IQPracticeBulkUploadPanel
+          practiceSets={practiceSets}
+          defaultSetId={setFilter !== ALL_SETS ? setFilter : form.practiceSetId}
+          onClose={() => setShowBulkUpload(false)}
+          onUploaded={async (setId) => {
+            await loadData();
+            setSetFilter(setId);
+            setCurrentPage(1);
+            setShowBulkUpload(false);
+          }}
+        />
+      ) : null}
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card><CardContent className="pt-6"><p className="text-2xl font-bold">{stats.total}</p><p className="text-sm text-muted-foreground">Questions</p></CardContent></Card>

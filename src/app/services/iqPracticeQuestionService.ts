@@ -193,4 +193,16 @@ export const iqPracticeSetService = {
   async delete(id: string): Promise<void> {
     await iqPracticeSetsApi.delete(id);
   },
+
+  /** Adds questions to a set in one request; the backend saves all of them or none. */
+  async bulkCreateQuestions(
+    setId: string,
+    inputs: Array<Omit<IQPracticeQuestionInput, 'practiceSetId'>>,
+  ): Promise<IQPracticeQuestion[]> {
+    const questions = inputs.map((input) => {
+      const { practice_set_id: _unused, ...rest } = toCreatePayload({ ...input, practiceSetId: setId });
+      return rest;
+    });
+    return (await iqPracticeSetsApi.bulkCreateQuestions(setId, { questions })).map(toQuestion);
+  },
 };

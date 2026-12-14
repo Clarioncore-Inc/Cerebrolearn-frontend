@@ -1688,6 +1688,10 @@ export interface IQPracticeQuestionUpdatePayload {
   sort_order?: number;
 }
 
+export interface IQPracticeQuestionBulkCreatePayload {
+  questions: Array<Omit<IQPracticeQuestionCreatePayload, 'practice_set_id'>>;
+}
+
 export interface IQPracticeSetApiResponse {
   id: string;
   name: string;
@@ -1783,6 +1787,13 @@ export const iqPracticeSetsApi = {
   /** Fails with 409 while the set still has questions. */
   delete: (id: string) =>
     request<null>(`/admin/iq-practice-sets/${id}`, { method: 'DELETE' }),
+
+  /** Adds up to 200 questions to one set; all are saved or none are. */
+  bulkCreateQuestions: (id: string, data: IQPracticeQuestionBulkCreatePayload) =>
+    request<IQPracticeQuestionApiResponse[]>(`/admin/iq-practice-sets/${id}/questions/bulk`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 };
 
 // ========================================
