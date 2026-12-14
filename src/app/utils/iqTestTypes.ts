@@ -5,9 +5,6 @@ export type IQTestType =
   | 'stanford_binet'
   | 'ravens_progressive_matrices';
 
-/** The only IQ test users can currently book. */
-export const BOOKABLE_IQ_TEST_TYPE: IQTestType = 'ravens_progressive_matrices';
-
 const IQ_TEST_TYPE_LABELS: Record<IQTestType, string> = {
   culture_fair_intelligence_test: 'Culture Fair Intelligence Test',
   weschler_intelligence_test: 'Wechsler Intelligence Test',

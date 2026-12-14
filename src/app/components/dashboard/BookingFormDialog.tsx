@@ -20,10 +20,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import api, { SessionType } from '../../utils/api-client';
-import {
-  BOOKABLE_IQ_TEST_TYPE,
-  IQ_TEST_TYPE_OPTIONS,
-} from '../../utils/iqTestTypes';
 
 interface BookingPageProps {
   onNavigate: (page: string, data?: any) => void;
@@ -96,7 +92,6 @@ export function BookingPage({ onNavigate, backPage = 'dashboard' }: BookingPageP
   const [selectedTime, setSelectedTime] = useState<string>('');
 
   // Step 3
-  const testType = BOOKABLE_IQ_TEST_TYPE;
   const [notes, setNotes] = useState<string>('');
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurringFrequency, setRecurringFrequency] = useState<string>('');
@@ -199,7 +194,6 @@ export function BookingPage({ onNavigate, backPage = 'dashboard' }: BookingPageP
         time: selectedTime,
         booking_type: DEFAULT_BOOKING_TYPE,
         session_type: selectedSessionType?.name ?? DEFAULT_IQ_SESSION_TYPE,
-        test_type: testType,
         notes,
         is_recurring: isRecurring,
         recurring_frequency: isRecurring ? recurringFrequency : '',
@@ -226,7 +220,6 @@ export function BookingPage({ onNavigate, backPage = 'dashboard' }: BookingPageP
   };
 
   const availableDateSet = new Set(availableDates);
-  const selectedTestType = IQ_TEST_TYPE_OPTIONS.find((test) => test.value === testType);
   const selectedSessionType =
     sessionTypesList.find(
       (item) => item.name?.trim().toLowerCase() === DEFAULT_IQ_SESSION_TYPE.toLowerCase(),
@@ -438,16 +431,6 @@ export function BookingPage({ onNavigate, backPage = 'dashboard' }: BookingPageP
                 <p className='mt-1'>This booking flow is reserved for psychologist-led IQ test sessions.</p>
               </div>
             </div> */}
-
-            <div className='space-y-2'>
-              <Label>IQ Test</Label>
-              {selectedTestType ? (
-                <div className='rounded-xl border border-border/60 bg-muted/20 px-4 py-3 text-sm text-muted-foreground'>
-                  <p className='font-medium text-foreground'>{selectedTestType.label}</p>
-                  <p className='mt-1'>{selectedTestType.description}</p>
-                </div>
-              ) : null}
-            </div>
 
             {/* <div className='space-y-2'>
               <Label htmlFor='notes'>Notes <span className='text-muted-foreground text-xs'>(optional)</span></Label>

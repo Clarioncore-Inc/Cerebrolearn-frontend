@@ -32,8 +32,8 @@ import {
 import { toast } from 'sonner@2.0.3';
 import { useAuth } from '../../contexts/AuthContext';
 import {
-  iqPracticeQuestionService,
-  type IQPracticeQuestion,
+  iqPracticeSetService,
+  type IQPracticeSetWithQuestions,
 } from '../../services/iqPracticeQuestionService';
 import {
   iqPracticeResultService,
@@ -51,7 +51,6 @@ interface IQTestPracticeModeProps {
 }
 
 type PracticeTestType = IQTestType;
-type PracticeQuestion = IQPracticeQuestion;
 type ExitAction = 'restart' | 'change-set' | 'home';
 
 const practiceTestOptions: Array<{
@@ -135,7 +134,7 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
   // Per question: the option index submitted on the first attempt, so it can be shown on revisit.
   const [submittedAnswers, setSubmittedAnswers] = useState<Array<number | null>>([]);
   const [startedAt, setStartedAt] = useState(() => Date.now());
-  const [practiceQuestions, setPracticeQuestions] = useState<PracticeQuestion[]>([]);
+  const [practiceSetData, setPracticeSetData] = useState<IQPracticeSetWithQuestions[]>([]);
   const [isLoadingQuestions, setIsLoadingQuestions] = useState(true);
   const [questionsError, setQuestionsError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -148,9 +147,9 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
     const loadQuestions = async () => {
       setIsLoadingQuestions(true);
       try {
-        const questions = await iqPracticeQuestionService.listPublic();
+        const sets = await iqPracticeSetService.listPublicWithQuestions();
         if (!isMounted) return;
-        setPracticeQuestions(questions);
+        setPracticeSetData(sets);
         setQuestionsError(null);
       } catch (error) {
         if (!isMounted) return;
@@ -191,16 +190,11 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
     ? practiceTestOptions.filter((option) => allowedTestTypes.includes(option.value))
     : [];
 
-  const practiceSetsByTest = useMemo(
-    () =>
-      new Map(
-        practiceTestOptions.map((option) => [
-          option.value,
-          buildPracticeSets(practiceQuestions, option.value),
-        ]),
-      ),
-    [practiceQuestions],
-  );
+  // Practice sets are no longer tied to a test type, so every track offers the same sets.
+  const practiceSetsByTest = useMemo(() => {
+    const sets = buildPracticeSets(practiceSetData);
+    return new Map(practiceTestOptions.map((option) => [option.value, sets]));
+  }, [practiceSetData]);
 
   const testSets = selectedTestType ? practiceSetsByTest.get(selectedTestType) ?? [] : [];
   const activeSet = testSets.find((set) => set.number === selectedSetNumber) ?? null;
@@ -599,7 +593,7 @@ export function IQTestPracticeMode({ onNavigate, allowedTestTypes = [], bookedTe
 
               return (
                 <button
-                  key={set.number}
+                  key={set.id}
                   type="button"
                   onClick={() => selectedTestType && startPractice(selectedTestType, set.number)}
                   className="group flex flex-col rounded-2xl border-2 border-border bg-gradient-to-br from-card to-muted/30 p-6 text-left transition-all hover:scale-[1.02] hover:border-primary hover:shadow-xl dark:from-slate-900 dark:to-slate-950"

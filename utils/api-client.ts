@@ -1651,6 +1651,7 @@ export type IQPracticeQuestionDifficulty = 'easy' | 'medium' | 'hard';
 
 export interface IQPracticeQuestionApiResponse {
   id: string;
+  practice_set_id: string;
   type: string;
   difficulty: IQPracticeQuestionDifficulty;
   question: string;
@@ -1658,13 +1659,13 @@ export interface IQPracticeQuestionApiResponse {
   correct_answer: number;
   explanation: string | null;
   category: string;
-  test_types: string[];
   sort_order: number;
   created_at: string;
   updated_at: string;
 }
 
 export interface IQPracticeQuestionCreatePayload {
+  practice_set_id: string;
   type: string;
   difficulty: IQPracticeQuestionDifficulty;
   question: string;
@@ -1672,11 +1673,11 @@ export interface IQPracticeQuestionCreatePayload {
   correct_answer: number;
   explanation?: string | null;
   category: string;
-  test_types: string[];
   sort_order?: number;
 }
 
 export interface IQPracticeQuestionUpdatePayload {
+  practice_set_id?: string;
   type?: string;
   difficulty?: IQPracticeQuestionDifficulty;
   question?: string;
@@ -1684,8 +1685,33 @@ export interface IQPracticeQuestionUpdatePayload {
   correct_answer?: number;
   explanation?: string | null;
   category?: string;
-  test_types?: string[];
   sort_order?: number;
+}
+
+export interface IQPracticeSetApiResponse {
+  id: string;
+  name: string;
+  sort_order: number;
+  is_active: boolean;
+  question_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IQPracticeSetDetailApiResponse extends IQPracticeSetApiResponse {
+  questions: IQPracticeQuestionApiResponse[];
+}
+
+export interface IQPracticeSetCreatePayload {
+  name: string;
+  sort_order?: number;
+  is_active?: boolean;
+}
+
+export interface IQPracticeSetUpdatePayload {
+  name?: string;
+  sort_order?: number;
+  is_active?: boolean;
 }
 
 export const sessionTypeApi = {
@@ -1730,6 +1756,33 @@ export const iqPracticeQuestionsApi = {
 
   delete: (id: string) =>
     request<null>(`/admin/iq-practice-questions/${id}`, { method: 'DELETE' }),
+};
+
+export const iqPracticeSetsApi = {
+  /** Active sets only, without their questions. */
+  listPublic: () => request<IQPracticeSetApiResponse[]>('/iq-practice-sets'),
+
+  getPublic: (id: string) => request<IQPracticeSetDetailApiResponse>(`/iq-practice-sets/${id}`),
+
+  listAdmin: () => request<IQPracticeSetApiResponse[]>('/admin/iq-practice-sets'),
+
+  getAdmin: (id: string) => request<IQPracticeSetDetailApiResponse>(`/admin/iq-practice-sets/${id}`),
+
+  create: (data: IQPracticeSetCreatePayload) =>
+    request<IQPracticeSetApiResponse>('/admin/iq-practice-sets', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  update: (id: string, data: IQPracticeSetUpdatePayload) =>
+    request<IQPracticeSetApiResponse>(`/admin/iq-practice-sets/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  /** Fails with 409 while the set still has questions. */
+  delete: (id: string) =>
+    request<null>(`/admin/iq-practice-sets/${id}`, { method: 'DELETE' }),
 };
 
 // ========================================
@@ -1971,7 +2024,6 @@ export const psychologistApi = {
     time: string;
     booking_type: 'standard' | 'emergency';
     session_type: string;
-    test_type?: string;
     notes: string;
     is_recurring: boolean;
     recurring_frequency: string;
@@ -2124,6 +2176,7 @@ export const api = {
   payments: paymentsApi,
   admin: adminApi,
   iqPracticeQuestions: iqPracticeQuestionsApi,
+  iqPracticeSets: iqPracticeSetsApi,
   genius: publicGeniusApi,
   geniusProfiles: geniusProfilesApi,
   psychologist: psychologistApi,
