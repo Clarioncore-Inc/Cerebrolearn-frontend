@@ -5,9 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
-import { Textarea } from '../ui/textarea';
 import { toast } from 'sonner';
-import { AlertCircle, CheckCircle2, Download, FileUp, Loader2, Upload, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Download, FileText, FileUp, Loader2, Upload, X } from 'lucide-react';
 import {
   iqPracticeSetService,
   type IQPracticeSetSummary,
@@ -144,10 +143,6 @@ export function IQPracticeBulkUploadPanel({
               <Download className="mr-2 h-4 w-4" />
               CSV template
             </Button>
-            <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}>
-              <FileUp className="mr-2 h-4 w-4" />
-              Choose file
-            </Button>
             <input
               ref={fileInputRef}
               type="file"
@@ -159,21 +154,31 @@ export function IQPracticeBulkUploadPanel({
         </div>
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <Label>{fileName ? `Contents of ${fileName}` : 'Or paste CSV / JSON'}</Label>
-            {text ? (
+          {fileName ? (
+            <div className="flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm">
+              <span className="flex min-w-0 items-center gap-2">
+                <FileText className="h-4 w-4 shrink-0 text-primary" />
+                <span className="truncate font-medium">{fileName}</span>
+              </span>
               <Button type="button" variant="ghost" size="sm" onClick={() => loadText('', null)}>
-                Clear
+                Remove
               </Button>
-            ) : null}
-          </div>
-          <Textarea
-            value={text}
-            onChange={(e) => loadText(e.target.value, null)}
-            placeholder={BULK_CSV_TEMPLATE}
-            className="min-h-[140px] font-mono text-xs"
-            spellCheck={false}
-          />
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                handleFile(e.dataTransfer.files?.[0]);
+              }}
+              className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed px-4 py-8 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+            >
+              <FileUp className="h-6 w-6" />
+              <span>Drop a CSV or JSON file here, or click to choose one</span>
+            </button>
+          )}
           <details className="text-xs text-muted-foreground">
             <summary className="cursor-pointer select-none">Format guide</summary>
             <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -293,7 +298,7 @@ export function IQPracticeBulkUploadPanel({
               ? 'Fix the rows with errors in your file, then load it again.'
               : result.rows.length && targetSet
                 ? `${validCount} question${validCount === 1 ? '' : 's'} will be added to "${targetSet.name}".`
-                : 'Load a file or paste questions to see a preview.'}
+                : 'Choose a file to see a preview.'}
           </p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
