@@ -444,7 +444,7 @@ export function IQPracticeQuestionManagementPage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
+      <div className="grid items-start gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <Card className="min-w-0 overflow-hidden">
           <CardHeader><CardTitle>{selectedQuestion ? 'Edit question' : 'Create question'}</CardTitle></CardHeader>
           <CardContent className="space-y-5">
